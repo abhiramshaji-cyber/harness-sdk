@@ -442,6 +442,50 @@ describe('Offload message-level with role alternation', () => {
     }
   })
 
+  it('drop("*") repairs alternation when the pass throws after removing a run', async () => {
+    const messages = [0, 1, 2, 3].flatMap((index) => [
+      text('user', `long-${index} ` + 'word '.repeat(600)),
+      text('assistant', `short-${index}`),
+    ])
+    const context = makeContext(messages)
+    const count = context.agent.model.countTokens.bind(context.agent.model)
+    vi.spyOn(context.agent.model, 'countTokens').mockImplementation(async (sized) => {
+      if (placeholdersIn(messages).length > 0) throw new Error('CountTokens throttled')
+      return count(sized)
+    })
+    const strategy = Offload.drop('*').when({ blockThreshold: 100 })
+
+    await expect(strategy.apply(context)).rejects.toThrow('CountTokens throttled')
+
+    expect(placeholdersIn(messages)).toHaveLength(1)
+    expect(messages.map((message) => message.role)).toEqual([
+      'user',
+      'assistant',
+      'user',
+      'assistant',
+      'user',
+      'assistant',
+    ])
+  })
+
+  it('drop("*") leaves the history untouched when the pass throws before removing anything', async () => {
+    const messages = [
+      text('user', 'task'),
+      text('user', 'long ' + 'word '.repeat(600)),
+      text('assistant', 'short'),
+      text('user', 'latest'),
+    ]
+    const before = [...messages]
+    const context = makeContext(messages)
+    vi.spyOn(context.agent.model, 'countTokens').mockRejectedValue(new Error('CountTokens throttled'))
+    const strategy = Offload.drop('*').when({ blockThreshold: 100 })
+
+    await expect(strategy.apply(context)).rejects.toThrow('CountTokens throttled')
+
+    expect(messages).toEqual(before)
+    messages.forEach((message, index) => expect(message).toBe(before[index]))
+  })
+
   it('drop("*") message-level with tool pairs preserves tool pair integrity', async () => {
     const messages = [
       new Message({ role: 'user', content: [new TextBlock('q1')] }),

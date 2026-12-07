@@ -121,9 +121,15 @@ export abstract class BaseOffloadStrategy implements OffloadStrategy {
     if (context.archive) this._archive = context.archive
     if (!this._conditions.reached(context)) return false
     if (this._target !== '*') return this._applyPerBlock(context)
-    const acted = await this._applyPerMessage(context)
-    if (acted) repairAlternation(context.messages)
-    return acted
+    const before = [...context.messages]
+    try {
+      return await this._applyPerMessage(context)
+    } finally {
+      const { messages } = context
+      if (messages.length !== before.length || messages.some((message, index) => message !== before[index])) {
+        repairAlternation(messages)
+      }
+    }
   }
 
   /**
