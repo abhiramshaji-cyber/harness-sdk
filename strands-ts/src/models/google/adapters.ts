@@ -507,7 +507,8 @@ export function mapChunkToEvents(chunk: GenerateContentResponse, streamState: Go
       streamState.reasoningContentBlockStarted = false
     }
 
-    const stopReason = streamState.hasToolCalls ? 'toolUse' : FINISH_REASON_MAP[finishReason] || 'endTurn'
+    const mappedReason = FINISH_REASON_MAP[finishReason] ?? 'endTurn'
+    const stopReason = streamState.hasToolCalls && mappedReason === 'endTurn' ? 'toolUse' : mappedReason
 
     events.push({
       type: 'modelMessageStopEvent',

@@ -1629,18 +1629,27 @@ describe('GoogleModel', () => {
       expect(start.reasoningSignature).toBe('sig-abc')
     })
 
-    it('sets stop reason to toolUse when function calls are present', () => {
-      const streamState = createStreamState()
-      streamState.hasToolCalls = true
+    it.each([
+      { hasToolCalls: true, finishReason: 'STOP', stopReason: 'toolUse' },
+      { hasToolCalls: true, finishReason: 'OTHER', stopReason: 'toolUse' },
+      { hasToolCalls: true, finishReason: 'MAX_TOKENS', stopReason: 'maxTokens' },
+      { hasToolCalls: false, finishReason: 'STOP', stopReason: 'endTurn' },
+      { hasToolCalls: false, finishReason: 'MAX_TOKENS', stopReason: 'maxTokens' },
+    ])(
+      'maps $finishReason to $stopReason when hasToolCalls is $hasToolCalls',
+      ({ hasToolCalls, finishReason, stopReason }) => {
+        const streamState = createStreamState()
+        streamState.hasToolCalls = hasToolCalls
 
-      const chunk = {
-        candidates: [{ finishReason: 'STOP' }],
+        const chunk = {
+          candidates: [{ finishReason }],
+        }
+
+        const events = mapChunkToEvents(chunk as unknown as GenerateContentResponse, streamState)
+
+        expect(events).toEqual([{ type: 'modelMessageStopEvent', stopReason }])
       }
-
-      const events = mapChunkToEvents(chunk as unknown as GenerateContentResponse, streamState)
-
-      expect(events).toEqual([{ type: 'modelMessageStopEvent', stopReason: 'toolUse' }])
-    })
+    )
 
     it.each([
       { blockType: 'reasoning', stateField: 'reasoningContentBlockStarted' as const },
