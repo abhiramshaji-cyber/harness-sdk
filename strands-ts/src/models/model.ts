@@ -711,6 +711,13 @@ export abstract class Model<T extends BaseModelConfig = BaseModelConfig> {
               }
               contentBlocks.push(block)
               yield block
+
+              if (block instanceof ToolUseBlock && Object.keys(accumulatedReasoning).length > 0) {
+                const reasoning = new ReasoningBlock({ ...accumulatedReasoning })
+                accumulatedReasoning = {}
+                contentBlocks.push(reasoning)
+                yield reasoning
+              }
             } catch (e: unknown) {
               if (e instanceof SyntaxError) {
                 logger.error('unable to parse tool input JSON', e)

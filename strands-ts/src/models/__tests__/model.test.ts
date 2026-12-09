@@ -791,10 +791,10 @@ describe('Model', () => {
 
         const { result } = await collectGenerator(provider.streamAggregated(userMessages))
 
-        // Trailing reasoning under a pending tool use is dropped; see #6856
         expect(result.message.content).toEqual([
           new ReasoningBlock({ text: 'first', signature: 'SIG1' }),
           new ToolUseBlock({ name: 'test', toolUseId: 'tool-1', input: { value: 1 } }),
+          new ReasoningBlock({ text: 'second' }),
         ])
       })
     })
